@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arbeitszeiterfassung · Faser Fuchs</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1b222c;
+      --muted: #5c6878;
+      --primary: #1f6feb;
+      --primary-hover: #1756be;
+      --danger: #c62828;
+      --ok: #2e8b57;
+      --border: #d8dee6;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 16px;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .header-box {
+      text-align: center;
+      padding: 8px 12px 4px;
+    }
+    .header-logo {
+      max-width: 240px;
+      height: auto;
+      display: block;
+      margin: 0 auto 8px;
+      border-radius: 6px;
+    }
+    .header-box h1 {
+      font-size: 1.5rem;
+      margin: 0 0 4px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .dashboard-top {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 1.7fr 1fr;
+      align-items: start;
+    }
+    .dashboard-bottom {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 1fr 1.8fr;
+      align-items: start;
+    }
+    .right-stack {
+      display: grid;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .dashboard-top, .dashboard-bottom {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+    h2 { font-size: 1.05rem; margin: 0 0 12px; }
+    .grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, button {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input[type="checkbox"] {
+      width: auto;
+      min-height: auto;
+      transform: scale(1.15);
+      margin-right: 6px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #e9eef5;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #dce4ef; }
+    button.danger { background: var(--danger); }
+    button.ok { background: var(--ok); }
+    button.small { min-height: 30px; padding: 4px 10px; font-size: 0.8rem; width: auto; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .timer-card {
+      text-align: center;
+    }
+    .timer-display {
+      font-size: 2.1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin: 6px 0 12px;
+      letter-spacing: 0.5px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th { font-size: 0.8rem; color: var(--muted); background: #fafbfd; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-bill { background: #e3f6e8; color: #15652a; }
+    .badge-nonbill { background: #f1f3f5; color: #495057; }
+    .summary { display: flex; flex-wrap: wrap; gap: 16px; font-weight: 600; margin-top: 12px; }
+    .table-wrap { overflow-x: auto; }
+    .status-msg { font-size: 0.84rem; margin-top: 10px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header-box">
+      <img src="Fuchs Eckig.jpg" alt="Faser Fuchs Logo" class="header-logo" />
+      <h1>Arbeitszeiterfassung</h1>
+      <div class="sub">Kunden · Projekte · Tätigkeiten · 0,25-h-Rundung · Lokale Datenbank (JSON) &amp; getrennte CSVs</div>
+    </div>
+
+    <div class="dashboard-top">
+      <div class="card">
+        <h2>Zeiterfassung / Nachbearbeitung</h2>
+        <input type="hidden" id="editId" />
+        <div class="grid">
+          <div>
+            <label for="customerSelect">Kunde</label>
+            <select id="customerSelect" onchange="onCustomerChange()"></select>
+          </div>
+          <div>
+            <label for="projectSelect">Projekt / Baustelle</label>
+            <select id="projectSelect" onchange="onProjectChange()"></select>
+          </div>
+          <div>
+            <label for="activitySelect">Tätigkeit</label>
+            <select id="activitySelect" onchange="onActivityChange()"></select>
+          </div>
+          <div>
+            <label for="entryDate">Datum</label>
+            <input type="date" id="entryDate" />
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 10px;">
+          <div>
+            <label for="timeFromInput">Uhrzeit von</label>
+            <input type="time" id="timeFromInput" onchange="onTimeRangeChange()" />
+          </div>
+          <div>
+            <label for="timeToInput">Uhrzeit bis</label>
+            <input type="time" id="timeToInput" onchange="onTimeRangeChange()" />
+          </div>
+          <div>
+            <label for="hoursInput">Dauer (Dezimalstunden)</label>
+            <input type="text" id="hoursInput" placeholder="z. B. 1,25 oder 45m" oninput="previewRound()" onblur="previewRound()" />
+            <div class="sub" id="roundHint">Gerundet auf 0,25 h: 0,00 h</div>
+          </div>
+          <div>
+            <label for="noteInput">Notiz (nur intern)</label>
+            <input type="text" id="noteInput" placeholder="Kurzbeschreibung..." />
+          </div>
+        </div>
+
+        <div style="margin-top: 10px; display:flex; align-items:center;">
+          <input type="checkbox" id="billableCheckbox" checked />
+          <label for="billableCheckbox" style="margin:0; color:var(--text);">Abrechenbar</label>
+        </div>
+
+        <div class="grid" style="margin-top: 12px; grid-template-columns: 1fr 1fr;">
+          <button type="button" onclick="saveEntry()">Eintrag speichern</button>
+          <button type="button" class="secondary" onclick="resetForm()">Zurücksetzen</button>
+        </div>
+        <div class="status-msg" id="syncStatus">Status: Bereit (automatisch im Browser gespeichert)</div>
+      </div>
+
+      <div class="right-stack">
+        <div class="card timer-card">
+          <div class="sub" id="timerStatus">Stoppuhr bereit</div>
+          <div class="timer-display" id="timerClock">00:00:00</div>
+          <button id="btnStart" class="ok" onclick="startTimer()">Start</button>
+          <button id="btnStop" class="danger" style="display:none;" onclick="stopTimer()">Stopp &amp; übernehmen</button>
+        </div>
+
+        <div class="card">
+          <h2>Datenbank (JSON) &amp; getrennte CSV-Dateien</h2>
+          <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button type="button" class="secondary small" style="width:100%;" onclick="exportAllBundle()">Alles speichern</button>
+            <button type="button" class="secondary small" style="width:100%;" onclick="exportBackupJSON()">Datenbank speichern</button>
+            <button type="button" class="secondary small" style="width:100%;" onclick="exportSplitCSV('billable')">CSV Abrechenbar</button>
+            <button type="button" class="secondary small" style="width:100%;" onclick="exportSplitCSV('nonbillable')">CSV Nicht abrechenbar</button>
+          </div>
+          <button type="button" class="secondary small" style="width:100%; margin-top: 8px;" onclick="document.getElementById('importFile').click()">Datenbank importieren (JSON)</button>
+          <input type="file" id="importFile" accept=".json,application/json" style="display:none;" onchange="importBackupJSON(event)" />
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-bottom">
+      <div class="card">
+        <h2>Filter, Rundung &amp; Auswahl-Export</h2>
+        <div class="grid" style="grid-template-columns: 1fr 1fr;">
+          <div>
+            <label for="filterCustomer">Kundenfilter</label>
+            <select id="filterCustomer" onchange="render()"><option value="">Alle Kunden</option></select>
+          </div>
+          <div>
+            <label for="filterProject">Projektfilter</label>
+            <select id="filterProject" onchange="render()"><option value="">Alle Projekte</option></select>
+          </div>
+          <div>
+            <label for="filterBillable">Abrechnungsfilter</label>
+            <select id="filterBillable" onchange="render()">
+              <option value="all">Alle Einträge</option>
+              <option value="billable">Nur abrechenbar</option>
+              <option value="nonbillable">Nur nicht abrechenbar</option>
+            </select>
+          </div>
+          <div>
+            <label for="roundMode">Rundungsregel (0,25 h)</label>
+            <select id="roundMode" onchange="updateRoundMode()">
+              <option value="nearest">Kaufmännisch (ab 0,125 h)</option>
+              <option value="up">Immer aufrunden</option>
+              <option value="down">Immer abrunden</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 12px; grid-template-columns: 1fr 1fr;">
+          <button type="button" class="ok" onclick="exportCSV(false)">CSV (Filter)</button>
+          <button type="button" class="secondary" onclick="exportCSV(true)">CSV (Markierte)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Erfasste Zeiten</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="checkAll" onclick="toggleAll(this)" /></th>
+                <th>Datum</th>
+                <th>Kunde</th>
+                <th>Projekt</th>
+                <th>Tätigkeit</th>
+                <th>Zeitspanne</th>
+                <th>Dauer</th>
+                <th>Status</th>
+                <th>Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="entriesBody"></tbody>
+          </table>
+        </div>
+        <div class="summary" id="summaryBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'zeiterfassung_v3_full';
+    const NEW_OPTION = '__NEW__';
+
+    const defaultState = {
+      customers: ['Bau GmbH Müller', 'Intern / Betrieb'],
+      projects: [
+        { name: 'Baustelle Musterstraße 12', customer: 'Bau GmbH Müller' },
+        { name: 'Werkstatt & Lager', customer: 'Intern / Betrieb' }
+      ],
+      activities: [
+        { name: 'Montage / Inbetriebnahme', billable: true },
+        { name: 'Störungsdienst', billable: true },
+        { name: 'Fahrtzeit', billable: false },
+        { name: 'Rüstzeit / Büro', billable: false }
+      ],
+      roundMode: 'nearest',
+      timerStart: null,
+      updatedAt: new Date().toISOString(),
+      entries: []
+    };
+
+    let state = loadState();
+    let timerInterval = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('syncStatus');
+      el.textContent = msg;
+      el.style.color = isError ? 'var(--danger)' : 'var(--muted)';
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          customers: Array.isArray(parsed.customers) && parsed.customers.length
+            ? parsed.customers
+            : structuredClone(defaultState.customers),
+          projects: Array.isArray(parsed.projects) && parsed.projects.length
+            ? parsed.projects
+            : structuredClone(defaultState.projects),
+          activities: Array.isArray(parsed.activities) && parsed.activities.length
+            ? parsed.activities
+            : structuredClone(defaultState.activities),
+          entries: Array.isArray(parsed.entries) ? parsed.entries : []
+        };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState(touchTimestamp = true) {
+      if (touchTimestamp) state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function parseGermanNumber(val) {
+      if (typeof val === 'number') return val;
+      const cleaned = String(val || '').trim().replace(',', '.');
+      if (/^\d+(\.\d+)?\s*m$/i.test(cleaned)) {
+        return parseFloat(cleaned) / 60;
+      }
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function roundToQuarterHour(hours, mode = state.roundMode) {
+      if (!Number.isFinite(hours) || hours <= 0) return 0;
+      const quarters = hours / 0.25;
+      let r;
+      if (mode === 'up') r = Math.ceil(quarters - 1e-9);
+      else if (mode === 'down') r = Math.floor(quarters + 1e-9);
+      else r = Math.round(quarters);
+      return Number((r * 0.25).toFixed(2));
+    }
+
+    function formatDeHours(num) {
+      return (Number(num) || 0).toFixed(2).replace('.', ',');
+    }
+
+    function formatTimeHHMM(ts) {
+      const d = new Date(ts);
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function onTimeRangeChange() {
+      const fromVal = document.getElementById('timeFromInput').value;
+      const toVal = document.getElementById('timeToInput').value;
+      if (!fromVal || !toVal) return;
+      const [fh, fm] = fromVal.split(':').map(Number);
+      const [th, tm] = toVal.split(':').map(Number);
+      let diffMin = (th * 60 + tm) - (fh * 60 + fm);
+      if (diffMin < 0) diffMin += 24 * 60;
+      if (diffMin > 0) {
+        const rounded = roundToQuarterHour(diffMin / 60);
+        document.getElementById('hoursInput').value = formatDeHours(rounded > 0 ? rounded : 0.25);
+        previewRound();
+      }
+    }
+
+    function previewRound() {
+      const rawVal = parseGermanNumber(document.getElementById('hoursInput').value);
+      const rounded = roundToQuarterHour(rawVal);
+      document.getElementById('roundHint').textContent = `Gerundet auf 0,25 h: ${formatDeHours(rounded)} h`;
+      return rounded;
+    }
+
+    function updateRoundMode() {
+      state.roundMode = document.getElementById('roundMode').value;
+      saveState();
+      previewRound();
+    }
+
+    function onCustomerChange() {
+      const sel = document.getElementById('customerSelect');
+      if (sel.value === NEW_OPTION) {
+        const name = prompt('Name des neuen Kunden:');
+        if (name && name.trim()) {
+          const clean = name.trim();
+          if (!state.customers.includes(clean)) {
+            state.customers.unshift(clean);
+            saveState();
+          }
+          renderSelects(clean, null, null);
+        } else {
+          renderSelects(state.customers[0] || '', null, null);
+        }
+      }
+      renderProjectDropdownForCustomer();
+    }
+
+    function onProjectChange() {
+      const sel = document.getElementById('projectSelect');
+      const cust = document.getElementById('customerSelect').value;
+      if (sel.value === NEW_OPTION) {
+        const name = prompt(`Neues Projekt / Baustelle für "${cust}":`);
+        if (name && name.trim()) {
+          const clean = name.trim();
+          const exists = state.projects.some(p => p.name === clean && p.customer === cust);
+          if (!exists) {
+            state.projects.unshift({ name: clean, customer: cust });
+            saveState();
+          }
+          renderProjectDropdownForCustomer(clean);
+          renderFilterSelects();
+        } else {
+          renderProjectDropdownForCustomer();
+        }
+      }
+    }
+
+    function onActivityChange() {
+      const sel = document.getElementById('activitySelect');
+      if (sel.value === NEW_OPTION) {
+        const name = prompt('Bezeichnung der neuen Tätigkeit:');
+        if (name && name.trim()) {
+          const clean = name.trim();
+          const isBillable = confirm('Ist diese Tätigkeit standardmäßig ABRECHENBAR?\n\nOK = Abrechenbar · Abbrechen = Nicht abrechenbar');
+          const existing = state.activities.find(a => a.name.toLowerCase() === clean.toLowerCase());
+          if (!existing) {
+            state.activities.push({ name: clean, billable: isBillable });
+            saveState();
+          }
+          renderSelects(null, null, clean);
+          syncBillableFromActivity();
+        } else {
+          renderSelects();
+          syncBillableFromActivity();
+        }
+        return;
+      }
+      syncBillableFromActivity();
+    }
+
+    function syncBillableFromActivity() {
+      const actName = document.getElementById('activitySelect').value;
+      const act = state.activities.find(a => a.name === actName);
+      if (act) {
+        document.getElementById('billableCheckbox').checked = !!act.billable;
+      }
+    }
+
+    function renderProjectDropdownForCustomer(selectedProject = null) {
+      const cust = document.getElementById('customerSelect').value;
+      const pSel = document.getElementById('projectSelect');
+      const matching = state.projects.filter(p => p.customer === cust);
+      const pool = matching.length ? matching : state.projects;
+      const options = pool.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`);
+      options.push(`<option value="${NEW_OPTION}">+ Neues Projekt / Baustelle...</option>`);
+      pSel.innerHTML = options.join('');
+      if (selectedProject && pool.some(p => p.name === selectedProject)) {
+        pSel.value = selectedProject;
+      } else if (pool.length) {
+        pSel.value = pool[0].name;
+      }
+    }
+
+    function renderSelects(selectCustomer = null, selectProject = null, selectActivity = null) {
+      const cSel = document.getElementById('customerSelect');
+      const prevCust = selectCustomer || cSel.value || state.customers[0] || '';
+      const cOpts = state.customers.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`);
+      cOpts.push(`<option value="${NEW_OPTION}">+ Neuer Kunde...</option>`);
+      cSel.innerHTML = cOpts.join('');
+      if (prevCust && state.customers.includes(prevCust)) cSel.value = prevCust;
+
+      renderProjectDropdownForCustomer(selectProject);
+
+      const aSel = document.getElementById('activitySelect');
+      const prevAct = selectActivity || aSel.value || (state.activities[0] && state.activities[0].name) || '';
+      const aOpts = state.activities.map(a =>
+        `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)} (${a.billable ? 'abr.' : 'nicht abr.'})</option>`
+      );
+      aOpts.push(`<option value="${NEW_OPTION}">+ Neue Tätigkeit...</option>`);
+      aSel.innerHTML = aOpts.join('');
+      if (prevAct && state.activities.some(a => a.name === prevAct)) aSel.value = prevAct;
+
+      renderFilterSelects();
+    }
+
+    function renderFilterSelects() {
+      const fc = document.getElementById('filterCustomer');
+      const fp = document.getElementById('filterProject');
+      const curC = fc.value;
+      const curP = fp.value;
+      fc.innerHTML = `<option value="">Alle Kunden</option>` +
+        state.customers.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      fp.innerHTML = `<option value="">Alle Projekte</option>` +
+        state.projects.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+      if (curC) fc.value = curC;
+      if (curP) fp.value = curP;
+    }
+
+    function startTimer() {
+      if (state.timerStart) return;
+      state.timerStart = Date.now();
+      saveState(false);
+      updateTimerUI();
+    }
+
+    function stopTimer() {
+      if (!state.timerStart) return;
+      const startTs = state.timerStart;
+      const endTs = Date.now();
+      const elapsedHours = (endTs - startTs) / (1000 * 60 * 60);
+      const rounded = roundToQuarterHour(elapsedHours);
+      state.timerStart = null;
+      saveState(false);
+      updateTimerUI();
+      document.getElementById('entryDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('timeFromInput').value = formatTimeHHMM(startTs);
+      document.getElementById('timeToInput').value = formatTimeHHMM(endTs);
+      document.getElementById('hoursInput').value = formatDeHours(rounded > 0 ? rounded : 0.25);
+      previewRound();
+    }
+
+    function updateTimerUI() {
+      const btnStart = document.getElementById('btnStart');
+      const btnStop = document.getElementById('btnStop');
+      const status = document.getElementById('timerStatus');
+      const clock = document.getElementById('timerClock');
+      if (timerInterval) clearInterval(timerInterval);
+
+      if (state.timerStart) {
+        btnStart.style.display = 'none';
+        btnStop.style.display = 'inline-block';
+        status.textContent = 'Läuft seit ' + new Date(state.timerStart).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        const tick = () => {
+          const sec = Math.max(0, Math.floor((Date.now() - state.timerStart) / 1000));
+          const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+          const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+          const s = String(sec % 60).padStart(2, '0');
+          clock.textContent = `${h}:${m}:${s}`;
+        };
+        tick();
+        timerInterval = setInterval(tick, 1000);
+      } else {
+        btnStart.style.display = 'inline-block';
+        btnStop.style.display = 'none';
+        status.textContent = 'Stoppuhr bereit';
+        clock.textContent = '00:00:00';
+      }
+    }
+
+    function saveEntry() {
+      const editId = document.getElementById('editId').value;
+      const customer = document.getElementById('customerSelect').value;
+      const project = document.getElementById('projectSelect').value;
+      const activity = document.getElementById('activitySelect').value;
+      const date = document.getElementById('entryDate').value || new Date().toISOString().slice(0, 10);
+      const timeFrom = document.getElementById('timeFromInput').value || '';
+      const timeTo = document.getElementById('timeToInput').value || '';
+      const note = document.getElementById('noteInput').value.trim();
+      const billable = document.getElementById('billableCheckbox').checked;
+      const rawHours = parseGermanNumber(document.getElementById('hoursInput').value);
+      const hours = roundToQuarterHour(rawHours);
+
+      if (!customer || !project || !activity || customer === NEW_OPTION || project === NEW_OPTION || activity === NEW_OPTION) {
+        alert('Bitte Kunde, Projekt und Tätigkeit auswählen.');
+        return;
+      }
+      if (hours <= 0) {
+        alert('Bitte eine gültige Dauer (z. B. 0,5 oder 1,25) eingeben.');
+        return;
+      }
+
+      if (editId) {
+        const idx = state.entries.findIndex(e => e.id === editId);
+        if (idx !== -1) {
+          state.entries[idx] = { ...state.entries[idx], date, timeFrom, timeTo, customer, project, activity, note, hours, billable };
+        }
+      } else {
+        state.entries.unshift({
+          id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+          date,
+          timeFrom,
+          timeTo,
+          customer,
+          project,
+          activity,
+          note,
+          hours,
+          billable,
+          selected: false
+        });
+      }
+
+      saveState(true);
+      resetForm();
+      render();
+      setStatus('Eintrag lokal gespeichert (' + new Date().toLocaleTimeString('de-DE') + ').');
+    }
+
+    function editEntry(id) {
+      const e = state.entries.find(item => item.id === id);
+      if (!e) return;
+      if (e.customer && !state.customers.includes(e.customer)) state.customers.unshift(e.customer);
+      if (e.project && !state.projects.some(p => p.name === e.project)) {
+        state.projects.unshift({ name: e.project, customer: e.customer || state.customers[0] || '' });
+      }
+      renderSelects(e.customer, e.project, e.activity);
+      document.getElementById('editId').value = e.id;
+      document.getElementById('entryDate').value = e.date;
+      document.getElementById('timeFromInput').value = e.timeFrom || '';
+      document.getElementById('timeToInput').value = e.timeTo || '';
+      document.getElementById('hoursInput').value = formatDeHours(e.hours);
+      document.getElementById('noteInput').value = e.note || '';
+      document.getElementById('billableCheckbox').checked = !!e.billable;
+      previewRound();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteEntry(id) {
+      if (!confirm('Eintrag wirklich löschen?')) return;
+      state.entries = state.entries.filter(e => e.id !== id);
+      saveState(true);
+      render();
+      setStatus('Eintrag gelöscht (' + new Date().toLocaleTimeString('de-DE') + ').');
+    }
+
+    function resetForm() {
+      document.getElementById('editId').value = '';
+      document.getElementById('entryDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('timeFromInput').value = '';
+      document.getElementById('timeToInput').value = '';
+      document.getElementById('hoursInput').value = '';
+      document.getElementById('noteInput').value = '';
+      document.getElementById('roundHint').textContent = 'Gerundet auf 0,25 h: 0,00 h';
+      syncBillableFromActivity();
+    }
+
+    function getFilteredEntries() {
+      const cust = document.getElementById('filterCustomer').value;
+      const proj = document.getElementById('filterProject').value;
+      const billFilter = document.getElementById('filterBillable').value;
+      return state.entries.filter(e => {
+        if (cust && (e.customer || '') !== cust) return false;
+        if (proj && e.project !== proj) return false;
+        if (billFilter === 'billable' && !e.billable) return false;
+        if (billFilter === 'nonbillable' && e.billable) return false;
+        return true;
+      });
+    }
+
+    function toggleSelect(id, checked) {
+      const e = state.entries.find(item => item.id === id);
+      if (e) {
+        e.selected = checked;
+        saveState(false);
+      }
+    }
+
+    function toggleAll(master) {
+      const visibleIds = new Set(getFilteredEntries().map(e => e.id));
+      state.entries.forEach(e => {
+        if (visibleIds.has(e.id)) e.selected = master.checked;
+      });
+      saveState(false);
+      render();
+    }
+
+    function render() {
+      const tbody = document.getElementById('entriesBody');
+      const list = getFilteredEntries();
+      tbody.innerHTML = list.map(e => {
+        const range = (e.timeFrom || e.timeTo) ? `${escapeHtml(e.timeFrom || '--:--')} – ${escapeHtml(e.timeTo || '--:--')}` : '–';
+        return `
+        <tr>
+          <td><input type="checkbox" ${e.selected ? 'checked' : ''} onchange="toggleSelect('${e.id}', this.checked)" /></td>
+          <td>${escapeHtml(e.date)}</td>
+          <td>${escapeHtml(e.customer || '')}</td>
+          <td>${escapeHtml(e.project)}</td>
+          <td>${escapeHtml(e.activity)}</td>
+          <td>${range}</td>
+          <td><strong>${formatDeHours(e.hours)}</strong></td>
+          <td><span class="badge ${e.billable ? 'badge-bill' : 'badge-nonbill'}">${e.billable ? 'Abrechenbar' : 'Nicht abr.'}</span></td>
+          <td class="row-actions">
+            <button type="button" class="secondary small" onclick="editEntry('${e.id}')">Bearb.</button>
+            <button type="button" class="danger small" onclick="deleteEntry('${e.id}')">X</button>
+          </td>
+        </tr>
+      `;
+      }).join('') || `<tr><td colspan="9" class="sub">Keine Einträge vorhanden.</td></tr>`;
+
+      const sumAll = list.reduce((acc, e) => acc + e.hours, 0);
+      const sumBill = list.filter(e => e.billable).reduce((acc, e) => acc + e.hours, 0);
+      const sumNonBill = list.filter(e => !e.billable).reduce((acc, e) => acc + e.hours, 0);
+
+      document.getElementById('summaryBar').innerHTML = `
+        <span>Gesamt: ${formatDeHours(sumAll)} h</span>
+        <span style="color:var(--ok);">Abrechenbar: ${formatDeHours(sumBill)} h</span>
+        <span style="color:var(--muted);">Nicht abrechenbar: ${formatDeHours(sumNonBill)} h</span>
+      `;
+    }
+
+    function buildCsvContent(entries) {
+      const headers = ['Datum', 'Projekt', 'Kunde', 'Taetigkeit', 'Uhrzeit_von', 'Uhrzeit_bis', 'Stunden_Dezimal'];
+      const csvCell = v => `"${String(v ?? '').replaceAll('"', '""')}"`;
+      const lines = [
+        headers.map(csvCell).join(';'),
+        ...entries.map(e => [
+          e.date,
+          e.project,
+          e.customer || '',
+          e.activity,
+          e.timeFrom || '',
+          e.timeTo || '',
+          formatDeHours(e.hours)
+        ].map(csvCell).join(';'))
+      ];
+      return '\uFEFF' + lines.join('\r\n');
+    }
+
+    function downloadFile(content, fileName, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function buildDatabasePayload() {
+      return JSON.stringify({
+        customers: state.customers,
+        projects: state.projects,
+        activities: state.activities,
+        roundMode: state.roundMode,
+        updatedAt: state.updatedAt || new Date().toISOString(),
+        entries: state.entries
+      }, null, 2);
+    }
+
+    function exportBackupJSON() {
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadFile(
+        buildDatabasePayload(),
+        `zeiterfassung_datenbank_${stamp}.json`,
+        'application/json;charset=utf-8'
+      );
+      setStatus('Datenbank (JSON) heruntergeladen.');
+    }
+
+    function exportSplitCSV(type) {
+      const stamp = new Date().toISOString().slice(0, 10);
+      if (type === 'billable') {
+        const rows = state.entries.filter(e => !!e.billable);
+        downloadFile(buildCsvContent(rows), `zeiten_abrechenbar_${stamp}.csv`, 'text/csv;charset=utf-8');
+        setStatus(`CSV Abrechenbar (${rows.length} Einträge) heruntergeladen.`);
+      } else {
+        const rows = state.entries.filter(e => !e.billable);
+        downloadFile(buildCsvContent(rows), `zeiten_nicht_abrechenbar_${stamp}.csv`, 'text/csv;charset=utf-8');
+        setStatus(`CSV Nicht abrechenbar (${rows.length} Einträge) heruntergeladen.`);
+      }
+    }
+
+    function exportAllBundle() {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const billRows = state.entries.filter(e => !!e.billable);
+      const nonBillRows = state.entries.filter(e => !e.billable);
+
+      downloadFile(buildDatabasePayload(), `zeiterfassung_datenbank_${stamp}.json`, 'application/json;charset=utf-8');
+      setTimeout(() => {
+        downloadFile(buildCsvContent(billRows), `zeiten_abrechenbar_${stamp}.csv`, 'text/csv;charset=utf-8');
+      }, 200);
+      setTimeout(() => {
+        downloadFile(buildCsvContent(nonBillRows), `zeiten_nicht_abrechenbar_${stamp}.csv`, 'text/csv;charset=utf-8');
+      }, 400);
+      setStatus('JSON-Datenbank sowie beide CSV-Dateien zum Speichern angestoßen.');
+    }
+
+    function exportCSV(onlySelected) {
+      const source = onlySelected ? state.entries.filter(e => e.selected) : getFilteredEntries();
+      if (!source.length) {
+        alert(onlySelected ? 'Keine Einträge markiert.' : 'Keine gefilterten Einträge zum Exportieren.');
+        return;
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadFile(
+        buildCsvContent(source),
+        onlySelected ? `zeiterfassung_markiert_${stamp}.csv` : `zeiterfassung_filter_${stamp}.csv`,
+        'text/csv;charset=utf-8'
+      );
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          state = {
+            ...structuredClone(defaultState),
+            ...parsed,
+            customers: Array.isArray(parsed.customers) && parsed.customers.length
+              ? parsed.customers
+              : structuredClone(defaultState.customers),
+            projects: Array.isArray(parsed.projects) && parsed.projects.length
+              ? parsed.projects
+              : structuredClone(defaultState.projects),
+            activities: Array.isArray(parsed.activities) && parsed.activities.length
+              ? parsed.activities
+              : structuredClone(defaultState.activities),
+            entries: Array.isArray(parsed.entries) ? parsed.entries : []
+          };
+          saveState(true);
+          document.getElementById('roundMode').value = state.roundMode || 'nearest';
+          renderSelects();
+          syncBillableFromActivity();
+          updateTimerUI();
+          render();
+          setStatus('Datenbank (Kunden, Projekte, Tätigkeiten & Zeiten) erfolgreich importiert.');
+        } catch {
+          alert('Ungültige JSON-Datenbankdatei.');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById('roundMode').value = state.roundMode || 'nearest';
+    renderSelects();
+    resetForm();
+    updateTimerUI();
+    render();
+  </script>
+</body>
+</html>
